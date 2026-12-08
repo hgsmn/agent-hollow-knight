@@ -1,0 +1,36 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dashboard
+  namespace: hollow-agents
+  labels: {app.kubernetes.io/part-of: hollow-agents}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: dashboard}}
+  template:
+    metadata: {labels: {app: dashboard}}
+    spec:
+      serviceAccountName: dashboard
+      securityContext: {runAsNonRoot: true, runAsUser: 10001, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: dashboard
+          image: hollow-agents:dev
+          imagePullPolicy: IfNotPresent
+          command: ["uvicorn", "dashboard:app", "--host", "0.0.0.0", "--port", "8080"]
+          env:
+            - {name: NAMESPACE, valueFrom: {fieldRef: {fieldPath: metadata.namespace}}}
+          ports: [{containerPort: 8080, name: http}]
+          readinessProbe: {httpGet: {path: /healthz, port: http}}
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+          resources:
+            requests: {cpu: 20m, memory: 96Mi}
+            limits: {cpu: 500m, memory: 256Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dashboard
+  namespace: hollow-agents
+spec:
+  selector: {app: dashboard}
+  ports: [{name: http, port: 80, targetPort: http}]

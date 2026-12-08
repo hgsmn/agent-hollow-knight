@@ -1,0 +1,233 @@
+# Un Deployment par rôle : replicas = nombre d'agents de ce rôle.
+# Modèle différent par rôle : ajoute un env LLM_MODEL dans le Deployment concerné.
+# Fichiers partagés entre agents : remplace l'emptyDir 'workspace' par un PVC ReadWriteMany.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agent-planner
+  namespace: hollow-agents
+  labels:
+    app.kubernetes.io/part-of: hollow-agents
+    kanban/type: agent-pool
+    kanban/role: planner
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: agent
+      kanban/role: planner
+  template:
+    metadata:
+      labels:
+        app: agent
+        kanban/role: planner
+    spec:
+      serviceAccountName: agent
+      terminationGracePeriodSeconds: 20
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: agent
+        image: hollow-agents:dev
+        imagePullPolicy: IfNotPresent
+        command:
+        - python
+        - -u
+        - agent.py
+        envFrom:
+        - configMapRef:
+            name: llm-config
+        - secretRef:
+            name: llm-secret
+        env:
+        - name: AGENT_ROLE
+          value: planner
+        - name: POD_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.name
+        - name: POD_UID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.uid
+        - name: NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            cpu: '1'
+            memory: 1Gi
+        volumeMounts:
+        - name: workspace
+          mountPath: /workspace
+      volumes:
+      - name: workspace
+        emptyDir:
+          sizeLimit: 2Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agent-worker
+  namespace: hollow-agents
+  labels:
+    app.kubernetes.io/part-of: hollow-agents
+    kanban/type: agent-pool
+    kanban/role: worker
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: agent
+      kanban/role: worker
+  template:
+    metadata:
+      labels:
+        app: agent
+        kanban/role: worker
+    spec:
+      serviceAccountName: agent
+      terminationGracePeriodSeconds: 20
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: agent
+        image: hollow-agents:dev
+        imagePullPolicy: IfNotPresent
+        command:
+        - python
+        - -u
+        - agent.py
+        envFrom:
+        - configMapRef:
+            name: llm-config
+        - secretRef:
+            name: llm-secret
+        env:
+        - name: AGENT_ROLE
+          value: worker
+        - name: POD_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.name
+        - name: POD_UID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.uid
+        - name: NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            cpu: '1'
+            memory: 1Gi
+        volumeMounts:
+        - name: workspace
+          mountPath: /workspace
+      volumes:
+      - name: workspace
+        emptyDir:
+          sizeLimit: 2Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agent-reviewer
+  namespace: hollow-agents
+  labels:
+    app.kubernetes.io/part-of: hollow-agents
+    kanban/type: agent-pool
+    kanban/role: reviewer
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: agent
+      kanban/role: reviewer
+  template:
+    metadata:
+      labels:
+        app: agent
+        kanban/role: reviewer
+    spec:
+      serviceAccountName: agent
+      terminationGracePeriodSeconds: 20
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: agent
+        image: hollow-agents:dev
+        imagePullPolicy: IfNotPresent
+        command:
+        - python
+        - -u
+        - agent.py
+        envFrom:
+        - configMapRef:
+            name: llm-config
+        - secretRef:
+            name: llm-secret
+        env:
+        - name: AGENT_ROLE
+          value: reviewer
+        - name: POD_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.name
+        - name: POD_UID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.uid
+        - name: NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            cpu: '1'
+            memory: 1Gi
+        volumeMounts:
+        - name: workspace
+          mountPath: /workspace
+      volumes:
+      - name: workspace
+        emptyDir:
+          sizeLimit: 2Gi
